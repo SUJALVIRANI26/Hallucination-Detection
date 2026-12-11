@@ -1,0 +1,89 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: trustrag-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-trustrag}
+      POSTGRES_USER: ${POSTGRES_USER:-trustrag_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-changeme}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-trustrag_user} -d ${POSTGRES_DB:-trustrag}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - trustrag-net
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_URL: ${VITE_API_URL:-http://localhost:8080}
+    container_name: trustrag-frontend
+    restart: unless-stopped
+    ports:
+      - "5173:80"
+    networks:
+      - trustrag-net
+
+  # Uncomment after placing your Spring Boot project + Dockerfile in ./backend
+  # backend:
+  #   build:
+  #     context: ./backend
+  #     dockerfile: Dockerfile
+  #   container_name: trustrag-backend
+  #   restart: unless-stopped
+  #   ports:
+  #     - "8080:8080"
+  #   environment:
+  #     SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-trustrag}
+  #     SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-trustrag_user}
+  #     SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-changeme}
+  #     AI_BASE_URL: http://ai-service:8000
+  #     JWT_SECRET: ${JWT_SECRET}
+  #   depends_on:
+  #     postgres:
+  #       condition: service_healthy
+  #   networks:
+  #     - trustrag-net
+
+  # Uncomment after adding requirements.txt and app/main.py in ./ai-service
+  # ai-service:
+  #   build:
+  #     context: ./ai-service
+  #     dockerfile: Dockerfile
+  #   container_name: trustrag-ai-service
+  #   restart: unless-stopped
+  #   environment:
+  #     GEMINI_API_KEY: ${GEMINI_API_KEY}
+  #     CHROMA_PERSIST_DIR: /app/data/chroma_db
+  #     EMBEDDING_MODEL: ${EMBEDDING_MODEL:-BAAI/bge-small-en-v1.5}
+  #     NLI_MODEL: ${NLI_MODEL:-cross-encoder/nli-deberta-v3-xsmall}
+  #   volumes:
+  #     - chroma_data:/app/data/chroma_db
+  #     - hf_cache:/root/.cache/huggingface
+  #   expose:
+  #     - "8000"
+  #   healthcheck:
+  #     test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+  #     interval: 15s
+  #     timeout: 5s
+  #     retries: 5
+  #     start_period: 30s
+  #   networks:
+  #     - trustrag-net
+
+volumes:
+  postgres_data:
+  chroma_data:
+  hf_cache:
+
+networks:
+  trustrag-net:
+    driver: bridge
